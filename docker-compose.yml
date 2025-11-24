@@ -1,0 +1,86 @@
+services:
+  auralumeai_mysql:
+    image: mysql:8.0
+    container_name: auralumeai_mysql
+    env_file:
+      - .env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      TZ: ${TZ:-America/Bogota}
+    # ports:
+    #   - "${DB_PORT}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u${DB_USER}", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+    restart: unless-stopped
+    networks:
+      - app_network
+
+  auralumeai_api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.api
+    image: auralumeai_api:latest
+    container_name: auralumeai_api
+    env_file:
+      - .env
+    ports:
+      - "${APP_PORT}:8000"
+    depends_on:
+      auralumeai_mysql:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: always
+    networks:
+      - app_network
+
+  auralumeai_frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.front
+    image: auralumeai_frontend:latest
+    container_name: auralumeai_frontend
+    env_file:
+      - .env
+    ports:
+      - "${FRONTEND_PORT}:4200"
+    volumes:
+      - ./frontend:/app
+    depends_on:
+      auralumeai_api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl", "-f", "http://localhost:4200 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: on-failure
+    networks:
+      - app_network
+    
+networks:
+  app_network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local
+  redis_data:
+    driver: local
