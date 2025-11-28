@@ -9,14 +9,12 @@ services:
       MYSQL_DATABASE: ${DB_NAME}
       MYSQL_USER: ${DB_USER}
       MYSQL_PASSWORD: ${DB_PASSWORD}
-      TZ: ${TZ:-America/Bogota}
-    # ports:
-    #   - "${DB_PORT}:3306"
+      TZ: America/Bogota
     volumes:
       - mysql_data:/var/lib/mysql
       - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u${DB_USER}", "-p${MYSQL_ROOT_PASSWORD}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u${DB_USER} -p${DB_PASSWORD}"]
       interval: 30s
       timeout: 10s
       retries: 10
@@ -38,8 +36,8 @@ services:
     depends_on:
       auralumeai_mysql:
         condition: service_healthy
-    volumes:
-      - ./backend:/app
+    #volumes:
+      #- ./backend:/app
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/ || exit 1"]
       interval: 30s
@@ -49,6 +47,7 @@ services:
     restart: always
     networks:
       - app_network
+
 
   auralumeai_frontend:
     build:
@@ -66,7 +65,7 @@ services:
       auralumeai_api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl", "-f", "http://localhost:4200 || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:4200 || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
